@@ -1,0 +1,9 @@
+CREATE DATABASE Vocle;
+
+USE Vocle;
+
+CREATE TABLE Users(
+    username VARCHAR(15) NOT NULL UNIQUE,
+    hashed_pass VARCHAR(200) NOT NULL,
+    id INT AUTO_INCREMENT PRIMARY KEY
+);
