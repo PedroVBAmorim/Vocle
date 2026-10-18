@@ -51,7 +51,7 @@ CREATE TABLE DailyResults (
     result_date DATE,
     guesses INT DEFAULT 0,
     won BOOL,
-    guess_time TIME,
+    guess_time TIME(2),
     PRIMARY KEY (user_id, song_id, result_date),
     FOREIGN KEY (user_id) REFERENCES Users(user_id),
     FOREIGN KEY (song_id, result_date) REFERENCES DailySongData(song_id, challenge_date)
