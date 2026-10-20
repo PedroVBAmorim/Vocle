@@ -15,3 +15,15 @@ def test_missing_username(client): # Tests the /insertUser endpoint with a missi
     assert response.status_code == 400 # Asserts that the response status code is 400 (Bad Request).
 
 
+def test_username_too_long(client): # Rejects 16+ character usernames 
+    response = client.post("/insertUser", json={"username": "a" * 16, "password": "testpass"})
+    assert response.status_code == 400
+
+def test_empty_guess(client): # rejects empty guesses
+    response = client.post("/api/daily-song/guess", json={"guess": ""})
+    assert response.status_code == 400
+
+def test_daily_song_hides_answer(client): # song info doesnt include the answer
+    response = client.get("/api/daily-song")
+    assert response.status_code == 200
+    assert "title" not in response.get_json()
