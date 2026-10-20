@@ -4,11 +4,51 @@ from datetime import date
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
+from werkzeug.security import generate_password_hash
+import os
+import mysql.connector
 
 load_dotenv()
 
 app = Flask(__name__)
 CORS(app)  # lets React call this
+
+'''
+References/Notes for me later. 君は私じゃないなら、心配しないでね。
+
+https://www.youtube.com/watch?v=14HTiBQEQ9M  How to set up MySQL with Flask Video
+https://dev.to/goke/securing-your-flask-application-hashing-passwords-tutorial-2f0p
+Figure out how to close connection.
+'''
+
+con=mysql.connector.connect( # Establishes a connection to the MySQL database using environment variables for configuration.
+    host=os.getenv("DB_HOST"),
+    user=os.getenv("DB_USER"),
+    password=os.getenv("DB_PASSWORD"),
+    database=os.getenv("DB_NAME"),
+    port=int(os.getenv("DB_PORT"))
+)
+
+cur=con.cursor() # Creates a cursor object to interact with the database.
+
+@app.route("/insertUser", methods=["POST"]) # Inserts a new user into the database. 
+def insert_user():
+    data = request.get_json(silent=True) or {}
+    username = data.get("username", "").strip()
+    password = data.get("password", "")
+    if not username or not password: # Username or password is missing, return an error response.
+        return jsonify({"error": "Username and password are required"}), 400
+    if len(username) > 15: # Username must be 15 characters or less, return an error response.
+        return jsonify({"error": "Username must be 15 characters or less"}), 400
+
+    cur.execute("SELECT username FROM users WHERE username = %s", (username,)) # Checks if the username already exists in the database.
+    if cur.fetchone() is not None: # If the username already exists, return an error response.
+        return jsonify({"error": "Username already exists"}), 409
+    else:
+        cur.execute("INSERT INTO users (username, hashed_pass) VALUES (%s, %s)", (username, generate_password_hash(password))) # Inserts the new user into the database with a hashed password.
+        con.commit() # Commit change to DB
+        return jsonify({"message": "User created successfully"}), 201
+
 
 # Hardcoded for now, replace with API later
 SONGS = [
