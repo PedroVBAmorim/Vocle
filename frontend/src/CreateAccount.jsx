@@ -13,7 +13,7 @@ export default function CreateAccount({ onBackToLogin }) {
   const [error, setError] = useState("")
   const [submitted, setSubmitted] = useState(false)
 
-  function handleSubmit(event) {
+  async function handleSubmit(event) {
     event.preventDefault()
 
     const form = new FormData(event.currentTarget)
@@ -23,10 +23,31 @@ export default function CreateAccount({ onBackToLogin }) {
       setSubmitted(false)
       return
     }
+    
+    // This calls the backend endpoint to insert the user into the database. Must take a username NOT an email. 
+    try{
+      const response = await fetch("http://localhost:5000/insertUser", { 
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: form.get("username"),
+          password: form.get("password"),
+        })
+      })
+      const data = await response.json()
 
-    setError("")
-    setSubmitted(true)
-    // Connect to the backend registration endpoint later.
+      if (response.ok) {
+        setError("")
+        setSubmitted(true)
+      }
+      else {
+        setError(data.error || "An error occurred.")
+        setSubmitted(false)
+      }
+    } catch {
+      setError("An error occurred while creating the account.")
+      setSubmitted(false)
+    }
   }
 
   return (
@@ -44,15 +65,16 @@ export default function CreateAccount({ onBackToLogin }) {
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <div className="space-y-2">
-              <label htmlFor="email" className="text-sm font-medium">
-                Email
+              <label htmlFor="username" className="text-sm font-medium">
+                Username
               </label>
               <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
+                id="username"
+                name="username"
+                type="text"
+                placeholder="Enter your username"
+                autoComplete="username"
+                maxLength={15}
                 required
               />
             </div>
@@ -96,7 +118,7 @@ export default function CreateAccount({ onBackToLogin }) {
 
             {submitted && (
               <p role="status" className="text-sm text-muted-foreground">
-                Form validated. Account creation is not connected yet.
+                Account created. You can now log in.
               </p>
             )}
 
