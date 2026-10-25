@@ -49,6 +49,21 @@ def insert_user():
         con.commit() # Commit change to DB
         return jsonify({"message": "User created successfully"}), 201
 
+'''
+@app.route("/validateUser", methods=["POST"])
+def validate_user():
+    data = request.get_json(silent=True) or {}
+    username = data.get("username", "").strip()
+    password = data.get("password", "")
+    if not username or not password:
+        return jsonify({"error": "Username and password are required"}), 400
+
+    cur.execute("SELECT hashed_pass FROM users WHERE username = %s", (username,))
+    result = cur.fetchone()
+    if result is None:
+        return jsonify({"error": "Invalid username or password"}), 401
+'''
+
 
 # Hardcoded for now, replace with API later
 SONGS = [
