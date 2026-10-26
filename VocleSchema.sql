@@ -7,7 +7,7 @@ USE Vocle;
 Create user table with attributes username, hashed password, 
 and a unique user id which is the primary key and auto incremented whenever new user is inserted
 */
-CREATE TABLE Users(
+CREATE TABLE users(
     username VARCHAR(15) NOT NULL UNIQUE, 
     hashed_pass VARCHAR(200) NOT NULL,
     user_id INT AUTO_INCREMENT PRIMARY KEY
@@ -53,6 +53,6 @@ CREATE TABLE DailyResults (
     won BOOL,
     guess_time TIME(2),
     PRIMARY KEY (user_id, song_id, result_date),
-    FOREIGN KEY (user_id) REFERENCES Users(user_id),
+    FOREIGN KEY (user_id) REFERENCES users(user_id),
     FOREIGN KEY (song_id, result_date) REFERENCES DailySongData(song_id, challenge_date)
 );
