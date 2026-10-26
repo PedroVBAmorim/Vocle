@@ -1,10 +1,10 @@
-# Sets up the daily song endpoints
+
 from datetime import date
 
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import mysql.connector
 
@@ -49,7 +49,7 @@ def insert_user():
         con.commit() # Commit change to DB
         return jsonify({"message": "User created successfully"}), 201
 
-'''
+
 @app.route("/validateUser", methods=["POST"])
 def validate_user():
     data = request.get_json(silent=True) or {}
@@ -60,9 +60,10 @@ def validate_user():
 
     cur.execute("SELECT hashed_pass FROM users WHERE username = %s", (username,))
     result = cur.fetchone()
-    if result is None:
+    if result is None or not check_password_hash(result[0], password): # username does not exist or incorrect password
         return jsonify({"error": "Invalid username or password"}), 401
-'''
+    else:
+        return jsonify({"message": "User validated successfully"}), 200
 
 
 # Hardcoded for now, replace with API later
