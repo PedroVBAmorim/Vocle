@@ -1,6 +1,8 @@
 import pytest
 from app import app
 
+# Test with py -m pytest -v
+
 @pytest.fixture
 def client():
     app.config["TESTING"] = True
