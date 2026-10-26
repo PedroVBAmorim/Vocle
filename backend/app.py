@@ -4,7 +4,7 @@ from datetime import date
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 from dotenv import load_dotenv
-from werkzeug.security import generate_password_hash
+from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import mysql.connector
 
@@ -49,20 +49,19 @@ def insert_user():
         con.commit() # Commit change to DB
         return jsonify({"message": "User created successfully"}), 201
 
-'''
-@app.route("/validateUser", methods=["POST"])
+@app.route("/validateUser", methods=["POST"]) # Validates a login attempt against the stored username and hashed password.
 def validate_user():
     data = request.get_json(silent=True) or {}
     username = data.get("username", "").strip()
     password = data.get("password", "")
-    if not username or not password:
+    if not username or not password: # Username or password is missing, return an error response.
         return jsonify({"error": "Username and password are required"}), 400
 
-    cur.execute("SELECT hashed_pass FROM users WHERE username = %s", (username,))
-    result = cur.fetchone()
-    if result is None:
+    cur.execute("SELECT user_id, hashed_pass FROM users WHERE username = %s", (username,))
+    row = cur.fetchone()
+    if row is None or not check_password_hash(row[1], password): # Same error for unknown user and wrong password so usernames can't be probed.
         return jsonify({"error": "Invalid username or password"}), 401
-'''
+    return jsonify({"message": "Login successful", "user_id": row[0], "username": username}), 200
 
 
 # Hardcoded for now, replace with API later
