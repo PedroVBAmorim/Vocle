@@ -83,6 +83,9 @@ SONGS = [
 # Seconds of audio revealed per attempt
 CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
 
+#Stores each user's daily game progress (resets when Flask server restarts)
+GAME_PROGRESS = {}
+
 
 # Picks the song by date, so it changes daily
 def get_daily_song():
@@ -106,10 +109,91 @@ def daily_song():
 @app.route("/api/daily-song/guess", methods=["POST"])
 def guess_song():
     data = request.get_json(silent=True) or {}
-    guess = data.get("guess", "").strip().lower()
+
+    username = data.get("username", "").strip().lower()
+    guess = data.get("guess", "").strip()
+
+    if not username:
+        return jsonify({"error": "Username is required"}), 400
+
     if not guess:
         return jsonify({"error": "No guess provided"}), 400
-    return jsonify({"correct": guess == get_daily_song()["title"].lower()})
+
+    song = get_daily_song()
+
+    # Each user gets separate progress for each day.
+    game_key = (username, date.today().isoformat())
+
+    if game_key not in GAME_PROGRESS:
+        GAME_PROGRESS[game_key] = {
+            "attempts": 0,
+            "finished": False,
+            "won": False
+        }
+
+    progress = GAME_PROGRESS[game_key]
+
+    # Prevent guesses after game is finished.
+    if progress["finished"]:
+        return jsonify({
+            "error": "Game already finished",
+            "correct": progress["won"],
+            "game_over": True,
+            "attempts": progress["attempts"],
+            "song": {
+                "id": song["id"],
+                "title": song["title"],
+                "artist": song["artist"]
+            }
+        }), 409
+
+    progress["attempts"] += 1
+
+    correct = guess.lower() == song["title"].lower()
+
+    # Correct guess
+    if correct:
+        progress["finished"] = True
+        progress["won"] = True
+
+        return jsonify({
+            "correct": True,
+            "game_over": True,
+            "attempt": progress["attempts"],
+            "attempts_remaining": 6 - progress["attempts"],
+            "message": "Correct!",
+            "song": {
+                "id": song["id"],
+                "title": song["title"],
+                "artist": song["artist"]
+            }
+        }), 200
+
+    # Sixth incorrect guess
+    if progress["attempts"] >= 6:
+        progress["finished"] = True
+
+        return jsonify({
+            "correct": False,
+            "game_over": True,
+            "attempt": progress["attempts"],
+            "attempts_remaining": 0,
+            "message": "Good try! Here's today's song.",
+            "song": {
+                "id": song["id"],
+                "title": song["title"],
+                "artist": song["artist"]
+            }
+        }), 200
+
+    # Incorrect guess with attempts remaining
+    return jsonify({
+        "correct": False,
+        "game_over": False,
+        "attempt": progress["attempts"],
+        "attempts_remaining": 6 - progress["attempts"],
+        "message": "Incorrect, try again."
+    }), 200
 
 
 # Reveals the answer
