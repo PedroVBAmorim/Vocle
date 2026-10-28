@@ -49,6 +49,7 @@ def insert_user():
         con.commit() # Commit change to DB
         return jsonify({"message": "User created successfully"}), 201
 
+user_id = None #Variable to store user Id of user that is logged in.
 
 @app.route("/validateUser", methods=["POST"])
 def validate_user():
@@ -63,6 +64,8 @@ def validate_user():
     if result is None or not check_password_hash(result[0], password): # username does not exist or incorrect password
         return jsonify({"error": "Invalid username or password"}), 401
     else:
+        cur.execute("SELECT user_id FROM users WHERE username = %s", (username,))
+        user_id = cur.fetchone()[0]  # Store the user ID of the validated user
         return jsonify({"message": "User validated successfully"}), 200
 
 
@@ -84,7 +87,7 @@ SONGS = [
 CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
 
 #Stores each user's daily game progress (resets when Flask server restarts)
-GAME_PROGRESS = {}
+GAME_PROGRESS = {} #Dictionary type.
 
 
 # Picks the song by date, so it changes daily
@@ -110,19 +113,15 @@ def daily_song():
 def guess_song():
     data = request.get_json(silent=True) or {}
 
-    username = data.get("username", "").strip().lower()
     guess = data.get("guess", "").strip()
-
-    if not username:
-        return jsonify({"error": "Username is required"}), 400
-
+    
     if not guess:
         return jsonify({"error": "No guess provided"}), 400
 
     song = get_daily_song()
 
     # Each user gets separate progress for each day.
-    game_key = (username, date.today().isoformat())
+    game_key = (user_id, date.today().isoformat()) #key of dictionary using the user's id and the current date.
 
     if game_key not in GAME_PROGRESS:
         GAME_PROGRESS[game_key] = {
