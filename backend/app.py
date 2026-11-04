@@ -49,8 +49,6 @@ def insert_user():
         con.commit() # Commit change to DB
         return jsonify({"message": "User created successfully"}), 201
 
-user_id = None #Variable to store user Id of user that is logged in.
-
 @app.route("/validateUser", methods=["POST"])
 def validate_user():
     data = request.get_json(silent=True) or {}
@@ -59,14 +57,11 @@ def validate_user():
     if not username or not password:
         return jsonify({"error": "Username and password are required"}), 400
 
-    cur.execute("SELECT hashed_pass FROM users WHERE username = %s", (username,))
-    result = cur.fetchone()
-    if result is None or not check_password_hash(result[0], password): # username does not exist or incorrect password
+    cur.execute("SELECT user_id, hashed_pass FROM users WHERE username = %s", (username,))
+    row = cur.fetchone()
+    if row is None or not check_password_hash(row[1], password):
         return jsonify({"error": "Invalid username or password"}), 401
-    else:
-        cur.execute("SELECT user_id FROM users WHERE username = %s", (username,))
-        user_id = cur.fetchone()[0]  # Store the user ID of the validated user
-        return jsonify({"message": "User validated successfully"}), 200
+    return jsonify({"message": "User validated successfully", "user_id": row[0]}), 200
 
 
 # Hardcoded for now, replace with API later
@@ -108,6 +103,20 @@ def daily_song():
     })
 
 
+def save_result(user_id, song_id, attempts, won):
+    try:
+        cur.execute(
+            "INSERT INTO DailyResults (user_id, song_id, result_date, guesses, won) "
+            "VALUES (%s, %s, %s, %s, %s) "
+            "ON DUPLICATE KEY UPDATE guesses = VALUES(guesses), won = VALUES(won)",
+            (user_id, song_id, date.today(), attempts, won),
+        )
+        con.commit()
+    except mysql.connector.Error as e:
+        con.rollback()
+        print("save_result failed:", e)
+
+
 # Checks a guess
 @app.route("/api/daily-song/guess", methods=["POST"])
 def guess_song():
@@ -117,6 +126,10 @@ def guess_song():
     
     if not guess:
         return jsonify({"error": "No guess provided"}), 400
+
+    user_id = data.get("user_id")
+    if user_id is None:
+        return jsonify({"error": "Login required"}), 401
 
     song = get_daily_song()
 
@@ -154,6 +167,7 @@ def guess_song():
     if correct:
         progress["finished"] = True
         progress["won"] = True
+        save_result(user_id, song["id"], progress["attempts"], True)
 
         return jsonify({
             "correct": True,
@@ -171,6 +185,7 @@ def guess_song():
     # Sixth incorrect guess
     if progress["attempts"] >= 6:
         progress["finished"] = True
+        save_result(user_id, song["id"], progress["attempts"], False)
 
         return jsonify({
             "correct": False,

@@ -5,22 +5,22 @@ import Game from "./Game"
 
 export default function App() {
   const [page, setPage] = useState("login")
+  const [userId, setUserId] = useState(null)
 
   if (page === "game") {
-    return <Game />
+    return <Game userId={userId} />
   }
 
   if (page === "create-account") {
-    return (
-      <CreateAccount
-        onBackToLogin={() => setPage("login")}
-      />
-    )
+    return <CreateAccount onBackToLogin={() => setPage("login")} />
   }
 
   return (
     <Login
-      onLogin={() => setPage("game")}
+      onLogin={(id) => {
+        setUserId(id)
+        setPage("game")
+      }}
       onCreateAccount={() => setPage("create-account")}
     />
   )

@@ -29,3 +29,7 @@ def test_daily_song_hides_answer(client): # song info doesnt include the answer
     response = client.get("/api/daily-song")
     assert response.status_code == 200
     assert "title" not in response.get_json()
+
+def test_guess_requires_user(client):
+    response = client.post("/api/daily-song/guess", json={"guess": "anything"})
+    assert response.status_code == 401
