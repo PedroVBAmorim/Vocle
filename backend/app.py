@@ -13,13 +13,6 @@ load_dotenv()
 app = Flask(__name__)
 CORS(app)  # lets React call this
 
-'''
-References/Notes for me later. 君は私じゃないなら、心配しないでね。
-
-https://www.youtube.com/watch?v=14HTiBQEQ9M  How to set up MySQL with Flask Video
-https://dev.to/goke/securing-your-flask-application-hashing-passwords-tutorial-2f0p
-Figure out how to close connection.
-'''
 
 con=mysql.connector.connect( # Establishes a connection to the MySQL database using environment variables for configuration.
     host=os.getenv("DB_HOST"),
