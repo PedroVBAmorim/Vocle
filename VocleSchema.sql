@@ -15,15 +15,14 @@ CREATE TABLE users(
 
 /*
 Create songdata table which will take metadata from the Itunes API.
-Attributes are self explainatory mostly. preview_url from API and is the link to the song preview. song_id is primary key which
-also auto increments 
+Attributes are self explainatory mostly. preview_url from API and is the link to the song preview. 
+No longer identified by and id since the table resets all the time and the ids reset so they mean nothing.
 */
 create table SongData (
     title varchar(50) NOT NULL,
     artist varchar(50) NOT NULL,
     preview_url varchar(400) NOT NULL,
-    song_id int auto_increment,
-    primary key(song_id)
+    primary key(title, artist)
 );
 
 /*
@@ -33,7 +32,7 @@ create table DailySongData (
     challenge_date date PRIMARY KEY,
     title varchar(50) NOT NULL, 
     artist varchar(50) NOT NULL,
-    preview_url varchar(400) NOT NULL,
+    preview_url varchar(400) NOT NULL
 );
 
 /*

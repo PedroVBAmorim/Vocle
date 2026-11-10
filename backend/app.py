@@ -60,9 +60,8 @@ def validate_user():
 SONGS = [] #Local list to hold all songs in database. Better to use this than query the database every time you want to know song data. Resets when the server restarts so load needs to be done each time
 
 @app.route("/clearTable", methods=["POST"]) # When called from frontend, clears the songdata table. Should probably be followed by populating the table again. ADMIN METHOD.
-def clear_songs_table(): # Should be used to clear songdata table. Resets the auto_increment counter for ids.
+def clear_songs_table(): # Should be used to clear songdata table. 
     cur.execute("DELETE FROM songdata")
-    cur.execute("ALTER TABLE songdata AUTO_INCREMENT = 1")
     SONGS.clear() 
     con.commit()
     return jsonify({"message": "SongData table cleared."}), 200
@@ -102,7 +101,6 @@ def load_songs():
     SONGS.clear() 
     for song in songs:
         SONGS.append({
-            "id": song[3],
             "title": song[0],
             "artist": song[1],
             "preview_url": song[2]
@@ -127,7 +125,6 @@ def load_daily_song():
 def daily_song():
     song = load_daily_song()
     return jsonify({
-        "id": song["id"],
         "preview_url": song["preview_url"],
         "clip_lengths": CLIP_LENGTHS,
         "max_attempts": len(CLIP_LENGTHS),
@@ -135,13 +132,13 @@ def daily_song():
     })
 
 
-def save_result(user_id, song_id, attempts, won):
+def save_result(user_id, attempts, won):
     try:
         cur.execute(
-            "INSERT INTO DailyResults (user_id, song_id, result_date, guesses, won) "
-            "VALUES (%s, %s, %s, %s, %s) "
+            "INSERT INTO DailyResults (user_id, result_date, guesses, won) "
+            "VALUES (%s, %s, %s, %s) "
             "ON DUPLICATE KEY UPDATE guesses = VALUES(guesses), won = VALUES(won)",
-            (user_id, song_id, date.today(), attempts, won),
+            (user_id, date.today(), attempts, won),
         )
         con.commit()
     except mysql.connector.Error as e:
@@ -198,7 +195,7 @@ def guess_song():
     if user_id is None:
         return jsonify({"error": "Login required"}), 401
 
-    song = get_daily_song()
+    song = load_daily_song()
 
     # Each user gets separate progress for each day.
     game_key = (user_id, date.today().isoformat()) #key of dictionary using the user's id and the current date.
@@ -219,8 +216,7 @@ def guess_song():
             "correct": progress["won"],
             "game_over": True,
             "attempts": progress["attempts"],
-            "song": {
-                "id": song["id"],
+            "song": { 
                 "title": song["title"],
                 "artist": song["artist"]
             }
@@ -234,7 +230,7 @@ def guess_song():
     if correct:
         progress["finished"] = True
         progress["won"] = True
-        save_result(user_id, song["id"], progress["attempts"], True)
+        save_result(user_id, progress["attempts"], True)
 
         return jsonify({
             "correct": True,
@@ -243,7 +239,6 @@ def guess_song():
             "attempts_remaining": 6 - progress["attempts"],
             "message": "Correct!",
             "song": {
-                "id": song["id"],
                 "title": song["title"],
                 "artist": song["artist"]
             }
@@ -252,7 +247,7 @@ def guess_song():
     # Sixth incorrect guess
     if progress["attempts"] >= 6:
         progress["finished"] = True
-        save_result(user_id, song["id"], progress["attempts"], False)
+        save_result(user_id, progress["attempts"], False)
 
         return jsonify({
             "correct": False,
@@ -261,7 +256,6 @@ def guess_song():
             "attempts_remaining": 0,
             "message": "Good try! Here's today's song.",
             "song": {
-                "id": song["id"],
                 "title": song["title"],
                 "artist": song["artist"]
             }
@@ -280,14 +274,14 @@ def guess_song():
 # Reveals the answer
 @app.route("/api/daily-song/reveal", methods=["GET"])
 def reveal_song():
-    song = get_daily_song()
+    song = load_daily_song()
     return jsonify({"title": song["title"], "artist": song["artist"]})
 
 
 # All songs, for the dropdown
 @app.route("/api/songs", methods=["GET"])
 def song_list():
-    return jsonify([{"id": s["id"], "title": s["title"], "artist": s["artist"]} for s in SONGS])
+    return jsonify([{"title": s["title"], "artist": s["artist"]} for s in SONGS])
 
 
 if __name__ == "__main__":
