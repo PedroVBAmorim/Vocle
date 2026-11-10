@@ -7,6 +7,7 @@ from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import mysql.connector
+import iTunes
 
 load_dotenv()
 
@@ -56,20 +57,38 @@ def validate_user():
         return jsonify({"error": "Invalid username or password"}), 401
     return jsonify({"message": "User validated successfully", "user_id": row[0]}), 200
 
+SONGS = [] #Local list to hold all songs in database. Better to use this than query the database every time you want to know song data. Resets when the server restarts so load needs to be done each time
 
-# Hardcoded for now, replace with API later
-SONGS = [
-    {"id": 1, "title": "Blinding Lights", "artist": "The Weeknd", "preview_url": ""},
-    {"id": 2, "title": "Levitating", "artist": "Dua Lipa", "preview_url": ""},
-    {"id": 3, "title": "Shape of You", "artist": "Ed Sheeran", "preview_url": ""},
-    {"id": 4, "title": "Bad Guy", "artist": "Billie Eilish", "preview_url": ""},
-    {"id": 5, "title": "Uptown Funk", "artist": "Mark Ronson", "preview_url": ""},
-    {"id": 6, "title": "Rolling in the Deep", "artist": "Adele", "preview_url": ""},
-    {"id": 7, "title": "Someone Like You", "artist": "Adele", "preview_url": ""},
-    {"id": 8, "title": "Sunflower", "artist": "Post Malone", "preview_url": ""},
-    {"id": 9, "title": "Stay", "artist": "The Kid LAROI", "preview_url": ""},
-    {"id": 10, "title": "As It Was", "artist": "Harry Styles", "preview_url": ""},
-]
+@app.route("/clearTable", methods=["POST"]) # When called from frontend, clears the songdata table. Should probably be followed by populating the table again. ADMIN METHOD.
+def clear_songs_table(): # Should be used to clear songdata table. Resets the auto_increment counter for ids.
+    cur.execute("DELETE FROM songdata")
+    cur.execute("ALTER TABLE songdata AUTO_INCREMENT = 1")
+    SONGS.clear() 
+    con.commit()
+    return jsonify({"message": "SongData table cleared."}), 200
+
+@app.route("/fillSongsTable", methods=["POST"]) #ADMIN METHOD.
+def fill_songs_table():
+    top_100_songs = iTunes.get_top_100() #Gets top 100 songs from iTunes. Will be used to provide the song's name, artist, and song_id. Doesn't provide the preview URL so lookup_itunes will be used to get the URL.
+    song_data = [] #temporary list of song data to be inserted into database. Will hold tuples of song's name, artist, and preview URL.
+    for song in top_100_songs:
+        preview = iTunes.lookup_itunes(song["id"])
+        if(preview): #If the song has a preview URL, add it to song_data list.
+            song_data.append((song["name"], song["artistName"], preview))
+    cur.executemany("INSERT INTO SongData (title, artist, preview_url) VALUES (%s, %s, %s)", song_data)
+    con.commit()
+    return jsonify({"message": "SongData table filled"}), 200
+
+@app.route("/insertDailySong", methods=["POST"]) # Inserts a random song from SongData into DailySongData. ADMIN METHOD
+def insert_daily_song(): 
+    if(cur.execute("SELECT challenge_date FROM DailySongData WHERE challenge_date = CURDATE()")): #Check for existing song for today.
+        return jsonify({"error": "Daily song already exists for today"}), 409
+    cur.execute(
+        "INSERT INTO DailySongDATA (challenge_date, title, artist, preview_url) " \
+        "SELECT CURDATE(), title, artist, preview_url FROM SongData ORDER BY RAND() LIMIT 1" 
+        )
+    con.commit()
+    return jsonify({"message": "Daily song inserted"}), 200
 
 # Seconds of audio revealed per attempt
 CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
@@ -77,16 +96,36 @@ CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
 #Stores each user's daily game progress (resets when Flask server restarts)
 GAME_PROGRESS = {} #Dictionary type.
 
+def load_songs():
+    cur.execute("SELECT * FROM SongData")
+    songs = cur.fetchall()
+    SONGS.clear() 
+    for song in songs:
+        SONGS.append({
+            "id": song[3],
+            "title": song[0],
+            "artist": song[1],
+            "preview_url": song[2]
+        })
 
 # Picks the song by date, so it changes daily
-def get_daily_song():
-    return SONGS[date.today().toordinal() % len(SONGS)]
+def load_daily_song():
+    cur.execute("SELECT * FROM DailySongData WHERE challenge_date = CURDATE()")
+    song = cur.fetchone() #Song is a tuple of challenge_date, title, artist, and preview
+    if song is None:
+        return None
+    return { # Return a dictionary with these keys.
+        "date": song[0].isoformat(),
+        "title": song[1],
+        "artist": song[2],
+        "preview_url": song[3]
+    }
 
 
 # Song info without the answer
 @app.route("/api/daily-song", methods=["GET"])
 def daily_song():
-    song = get_daily_song()
+    song = load_daily_song()
     return jsonify({
         "id": song["id"],
         "preview_url": song["preview_url"],

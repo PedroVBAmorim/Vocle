@@ -10,7 +10,7 @@ CHART_URL = "https://rss.marketingtools.apple.com/api/v2/us/music/most-played/10
 # SEARCH_URL is used to search for songs based on a search term. Will be useful when user guesses a song by typing.
 
 def search_itunes(term, limit=10): #Search iTunes for a song based on search term and return a list of song matches.
-    response = requests.get(SEARCH_URL, params={"term": term, "media": "music", "entity": "song", "limit": limit}, timeout=10)
+    response = requests.get(SEARCH_URL, params={"term": term, "media": "music", "entity": "song", "limit": limit}, timeout=30)
 
     response.raise_for_status()  # Unsuccessful requests will raise error
     results = response.json().get("results", [])
@@ -26,7 +26,7 @@ def search_itunes(term, limit=10): #Search iTunes for a song based on search ter
     return results_list # returns list of song matches with name, artist, and preview url
 
 def lookup_itunes(track_id): #Lookup iTunes for a song based on track_id and return that song. Should always be 1 song because of unique track_id or 0 for no match.
-    response = requests.get(LOOKUP_URL, params={"id": track_id}, timeout=10)
+    response = requests.get(LOOKUP_URL, params={"id": track_id}, timeout=30)
 
     response.raise_for_status()  # Unsuccessful requests will raise error
     results = response.json().get("results", [])
@@ -41,7 +41,7 @@ def lookup_itunes(track_id): #Lookup iTunes for a song based on track_id and ret
     }
 
 def get_top_100():
-    response = requests.get(CHART_URL, timeout=10)
+    response = requests.get(CHART_URL, timeout=30)
     response.raise_for_status()
     return response.json().get("feed", {}).get("results", []) 
 
