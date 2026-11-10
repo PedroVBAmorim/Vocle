@@ -71,16 +71,18 @@ def fill_songs_table():
     top_100_songs = iTunes.get_top_100() #Gets top 100 songs from iTunes. Will be used to provide the song's name, artist, and song_id. Doesn't provide the preview URL so lookup_itunes will be used to get the URL.
     song_data = [] #temporary list of song data to be inserted into database. Will hold tuples of song's name, artist, and preview URL.
     for song in top_100_songs:
-        preview = iTunes.lookup_itunes(song["id"])
-        if(preview): #If the song has a preview URL, add it to song_data list.
-            song_data.append((song["name"], song["artistName"], preview))
+        song_with_preview = iTunes.lookup_itunes(song["id"]) 
+        if(song_with_preview["preview"]): #If the song has a preview URL, add it to song_data list.
+            song_data.append((song["name"], song["artistName"], song_with_preview["preview"]))
     cur.executemany("INSERT INTO SongData (title, artist, preview_url) VALUES (%s, %s, %s)", song_data)
     con.commit()
     return jsonify({"message": "SongData table filled"}), 200
 
 @app.route("/insertDailySong", methods=["POST"]) # Inserts a random song from SongData into DailySongData. ADMIN METHOD
 def insert_daily_song(): 
-    if(cur.execute("SELECT challenge_date FROM DailySongData WHERE challenge_date = CURDATE()")): #Check for existing song for today.
+    cur.execute("SELECT challenge_date FROM DailySongData WHERE challenge_date = CURDATE()")
+    exists = cur.fetchone()
+    if(exists is not None): #Check for existing song for today.
         return jsonify({"error": "Daily song already exists for today"}), 409
     cur.execute(
         "INSERT INTO DailySongDATA (challenge_date, title, artist, preview_url) " \
