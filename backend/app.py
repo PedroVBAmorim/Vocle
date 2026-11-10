@@ -109,6 +109,41 @@ def save_result(user_id, song_id, attempts, won):
         con.rollback()
         print("save_result failed:", e)
 
+@app.route("/api/daily-ranking", methods=["GET"])
+def daily_ranking():
+    try:
+        cur.execute(
+            """
+            SELECT users.username, DailyResults.guesses
+            FROM DailyResults
+            JOIN users ON DailyResults.user_id = users.user_id
+            WHERE DailyResults.result_date = %s
+              AND DailyResults.won = TRUE
+            ORDER BY DailyResults.guesses ASC
+            """,
+            (date.today(),)
+        )
+
+        results = cur.fetchall()
+
+        rankings = []
+
+        for index, row in enumerate(results):
+            username = row[0]
+            guesses = row[1]
+
+            rankings.append({
+                "rank": index + 1,
+                "username": username,
+                "guesses": guesses,
+                "revealed_seconds": CLIP_LENGTHS[guesses - 1]
+            })
+
+        return jsonify(rankings), 200
+
+    except mysql.connector.Error as e:
+        return jsonify({"error": str(e)}), 500
+
 
 # Checks a guess
 @app.route("/api/daily-song/guess", methods=["POST"])
