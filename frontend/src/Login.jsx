@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -9,10 +10,35 @@ import {
 } from "@/components/ui/card"
 
 export default function Login({ onLogin, onCreateAccount }) {
-    //handleSubmit defines what to do when the login form is submitted
-    function handleSubmit(event) {
-    event.preventDefault() //prevent reloading the browser. react normally sends result to a browser
-    onLogin() // call our login behavior
+  const [error, setError] = useState("")  
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+
+    const form = new FormData(event.currentTarget)
+
+    try{
+      const response = await fetch("http://localhost:5000/validateUser", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          username: form.get("username"),
+          password: form.get("password"),
+        })
+      })
+      const data = await response.json()  
+
+      if(response.ok) {
+        setError("")
+        onLogin(data.user_id)
+      } 
+      else {
+        setError(data.error || "An error occurred.")
+      }
+    } catch {
+      setError("An error occurred while logging in.")
+    }
+
   }
 
   return (
@@ -34,15 +60,16 @@ export default function Login({ onLogin, onCreateAccount }) {
         <CardContent>
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <div className="space-y-2">
-              <label htmlFor="email" className="text-sm font-medium">
-                Email
+              <label htmlFor="username" className="text-sm font-medium">
+                Username
               </label>
               <Input
-                id="email"
-                name="email"
-                type="email"
-                placeholder="you@example.com"
-                autoComplete="email"
+                id="username"
+                name="username"
+                type="text"
+                placeholder="Enter your username"
+                autoComplete="username"
+                maxLength={15}
                 required
               />
             </div>
@@ -60,6 +87,12 @@ export default function Login({ onLogin, onCreateAccount }) {
                 required
               />
             </div>
+
+            {error && (
+              <p role="alert" className="text-sm text-red-600">
+                {error}
+              </p>
+            )}
 
             <Button type="submit" className="w-full">
               Log in
