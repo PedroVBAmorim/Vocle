@@ -8,6 +8,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card"
+import Logo from "@/components/Logo"
 
 export default function CreateAccount({ onBackToLogin }) {
   const [error, setError] = useState("")
@@ -51,7 +52,8 @@ export default function CreateAccount({ onBackToLogin }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
+    <main className="flex min-h-screen flex-col items-center justify-center p-6">
+      <Logo className="mb-8" />
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <CardTitle>

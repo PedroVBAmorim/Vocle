@@ -8,6 +8,7 @@ import {
   CardDescription,
   CardContent,
 } from "@/components/ui/card"
+import Logo from "@/components/Logo"
 
 export default function Login({ onLogin, onCreateAccount }) {
   const [error, setError] = useState("")  
@@ -42,8 +43,13 @@ export default function Login({ onLogin, onCreateAccount }) {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-6">
-      <Card className="w-full max-w-sm">
+    //flex centers the card in the middle of the screen, min-h-screen makes the container at least as tall as the browser, helps to center
+    // the login card. items-center centers the card vertically inside <main> element. justify-center centers the card horizontally
+    //p-6 adds padding so there is space between the container and its contents. so it keeps the login card from touching the edge of the page
+    <main className="flex min-h-screen flex-col items-center justify-center p-6">
+      <Logo className="mb-8" />
+      <Card className="w-full max-w-sm"> {/* overall: if we didnt have this, login would stretch across the entire screen. 
+      w-full says use 100 percent of the available width and max-w-small keeps the width to 384 pixels*/}
         <CardHeader className="text-center">
           <CardTitle>
             <h1 className="text-2xl font-bold">Log in to Vocle</h1>

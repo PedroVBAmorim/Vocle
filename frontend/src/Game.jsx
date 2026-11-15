@@ -11,10 +11,17 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { Button } from "@/components/ui/button"
-import { Search, SkipForward } from "lucide-react"
+import { Search, SkipForward, Shield, AudioLines, ChartNoAxesColumn } from "lucide-react"
 import Result from "./Result"
 
-export default function Game({ userId }) {
+// e.g. "Nov 15"
+const today = new Date().toLocaleDateString("en-US", { month: "short", day: "numeric" })
+
+// Seconds revealed on each attempt. Keep in sync with CLIP_LENGTHS in backend/app.py
+const CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
+const MAX_CLIP = CLIP_LENGTHS[CLIP_LENGTHS.length - 1]
+
+export default function Game({ userId, isAdmin, onAdmin, onStats }) {
   const [guess, setGuess] = useState("")
   const [attempts, setAttempts] = useState([])
   const [result, setResult] = useState(null)
@@ -52,14 +59,64 @@ export default function Game({ userId }) {
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-xl">
-        <h1 className="mb-8 text-center text-3xl font-bold">Vocle</h1>
+        <header className="mb-8 grid grid-cols-[1fr_auto_1fr] items-center gap-y-1">
+          {/* Empty left column keeps the logo centered */}
+          <div />
+
+          <div className="flex items-center gap-2">
+            <AudioLines className="size-9 text-primary" strokeWidth={2.5} />
+            <h1 className="text-4xl font-bold tracking-tight">VOCLE</h1>
+          </div>
+
+          <div className="flex items-center justify-end gap-1">
+            {isAdmin && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-lg"
+                aria-label="Admin"
+                title="Admin"
+                onClick={onAdmin}
+              >
+                <Shield className="size-5" />
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Stats"
+              title="Stats"
+              onClick={onStats}
+            >
+              <ChartNoAxesColumn className="size-5" />
+            </Button>
+          </div>
+
+          {/* Date sits on its own row, under the logo */}
+          <p className="col-start-2 text-center text-sm text-muted-foreground">{today}</p>
+        </header>
+
+        <div className="mb-6"></div>
 
         <div className="mb-6">
-          <MP3Player src="/audio/test-clip.mp3">
-            <MP3PlayerPlay />
-            <MP3PlayerTime />
-            <MP3PlayerScrubber className="flex-1" />
-            <MP3PlayerTime remaining />
+          <MP3Player src="/audio/test-clip.mp3" className="flex-col gap-4 border-0 bg-transparent p-0">
+            <MP3PlayerPlay className="size-20 bg-primary text-primary-foreground hover:bg-primary/80 [&>span]:size-9 [&_svg]:size-9" />
+            <div className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card p-2.5">
+              <MP3PlayerTime />
+              <div className="relative min-w-0 flex-1">
+                <MP3PlayerScrubber className="w-full" />
+                {/* Divider lines where each attempt's clip ends */}
+                {CLIP_LENGTHS.slice(0, -1).map((seconds) => (
+                  <span
+                    key={seconds}
+                    className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/60"
+                    style={{ left: `${(seconds / MAX_CLIP) * 100}%` }}
+                  />
+                ))}
+              </div>
+              <MP3PlayerTime remaining />
+            </div>
           </MP3Player>
         </div>
 
