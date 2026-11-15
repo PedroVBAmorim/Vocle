@@ -1,3 +1,4 @@
+//main
 import { useState } from "react"
 import Login from "./Login"
 import CreateAccount from "./CreateAccount"
@@ -25,3 +26,30 @@ export default function App() {
     />
   )
 }
+
+
+//uncomment below and comment everything else if you want to look at Game and Admin page
+
+// import { useState } from "react"
+// import Game from "./Game"
+// import Admin from "./Admin"
+
+// // TEMPORARY PREVIEW: skips login and pretends the user is an admin
+// export default function App() {
+//   const [page, setPage] = useState("game")
+
+//   if (page === "admin") {
+//     return <Admin onBack={() => setPage("game")} />
+//   }
+
+//   return <Game userId={1} isAdmin={true} onAdmin={() => setPage("admin")} />
+// }
+
+
+//change Login to CreateAccount and comment everything above
+
+// import Login from "./Login"
+// export default function App() {
+//   return <Login/ >
+// }
+
