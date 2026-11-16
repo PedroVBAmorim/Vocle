@@ -51,11 +51,11 @@ def validate_user():
     if not username or not password:
         return jsonify({"error": "Username and password are required"}), 400
 
-    cur.execute("SELECT user_id, hashed_pass FROM users WHERE username = %s", (username,))
+    cur.execute("SELECT user_id, hashed_pass, admin FROM users WHERE username = %s", (username,))
     row = cur.fetchone()
     if row is None or not check_password_hash(row[1], password):
         return jsonify({"error": "Invalid username or password"}), 401
-    return jsonify({"message": "User validated successfully", "user_id": row[0]}), 200
+    return jsonify({"message": "User validated successfully", "user_id": row[0], "isAdmin": bool(row[2])}), 200
 
 SONGS = [] #Local list to hold all songs in database. Better to use this than query the database every time you want to know song data. Resets when the server restarts so load needs to be done each time
 
@@ -126,6 +126,8 @@ def load_daily_song():
 @app.route("/api/daily-song", methods=["GET"])
 def daily_song():
     song = load_daily_song()
+    if(song is None):
+        return jsonify({"error": "No daily song has been set for today"}), 404
     return jsonify({
         "preview_url": song["preview_url"],
         "clip_lengths": CLIP_LENGTHS,

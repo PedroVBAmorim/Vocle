@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   MP3Player,
   MP3PlayerPlay,
@@ -20,12 +20,18 @@ const today = new Date().toLocaleDateString("en-US", { month: "short", day: "num
 // Seconds revealed on each attempt. Keep in sync with CLIP_LENGTHS in backend/app.py
 const CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
 const MAX_CLIP = CLIP_LENGTHS[CLIP_LENGTHS.length - 1]
+const PREVIEW_LENGTH = 30
 
 export default function Game({ userId, isAdmin, onAdmin, onStats }) {
   const [guess, setGuess] = useState("")
   const [attempts, setAttempts] = useState([])
   const [result, setResult] = useState(null)
   const [error, setError] = useState("")
+  const [dailySong, setDailySong] = useState(null)
+
+const revealed = result
+  ? undefined
+  : CLIP_LENGTHS[Math.min(attempts.length, CLIP_LENGTHS.length - 1)]
 
   async function submit(text) {
     if (!text.trim() || result) return
@@ -55,6 +61,27 @@ export default function Game({ userId, isAdmin, onAdmin, onStats }) {
       setError("Could not reach the server.")
     }
   }
+
+  async function getDailySong() {
+    try {
+      const response = await fetch("http://localhost:5000/api/daily-song", {
+        method: "GET",
+      })
+      const data = await response.json()
+
+      if(response.ok) {
+        setError("")
+        setDailySong(data)
+      }
+      else {
+        setError(data.error || "Could not load today's song.")
+      }
+    } catch {
+      setError("Error when trying to load the song")
+    }
+  }
+
+  useEffect(() => {getDailySong()}, [])
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
@@ -100,24 +127,30 @@ export default function Game({ userId, isAdmin, onAdmin, onStats }) {
         <div className="mb-6"></div>
 
         <div className="mb-6">
-          <MP3Player src="/audio/test-clip.mp3" className="flex-col gap-4 border-0 bg-transparent p-0">
-            <MP3PlayerPlay className="size-20 bg-primary text-primary-foreground hover:bg-primary/80 [&>span]:size-9 [&_svg]:size-9" />
-            <div className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card p-2.5">
-              <MP3PlayerTime />
-              <div className="relative min-w-0 flex-1">
-                <MP3PlayerScrubber className="w-full" />
-                {/* Divider lines where each attempt's clip ends */}
-                {CLIP_LENGTHS.slice(0, -1).map((seconds) => (
-                  <span
-                    key={seconds}
-                    className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/60"
-                    style={{ left: `${(seconds / MAX_CLIP) * 100}%` }}
-                  />
-                ))}
+          {dailySong ? (
+            <MP3Player src={dailySong.preview_url} limit={revealed} className="flex-col gap-4 border-0 bg-transparent p-0">
+              <MP3PlayerPlay className="size-20 bg-primary text-primary-foreground hover:bg-primary/80 [&>span]:size-9 [&_svg]:size-9" />
+              <div className="flex w-full items-center gap-2.5 rounded-xl border border-border bg-card p-2.5">
+                <MP3PlayerTime />
+                <div className="relative min-w-0 flex-1">
+                  <MP3PlayerScrubber className="w-full" />
+                  {/* Divider lines where each attempt's clip ends */}
+                  {CLIP_LENGTHS.map((seconds) => (
+                    <span
+                      key={seconds}
+                      className="pointer-events-none absolute top-1/2 h-3 w-0.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-muted-foreground/60"
+                      style={{ left: `${(seconds / PREVIEW_LENGTH) * 100}%` }}
+                    />
+                  ))}
+                </div>
+                <MP3PlayerTime remaining />
               </div>
-              <MP3PlayerTime remaining />
-            </div>
-          </MP3Player>
+            </MP3Player>
+          ) : (
+           <p className="text-center text-sm text-muted-foreground">
+             {error || "Loading today's song..."}
+           </p>
+         )}
         </div>
 
         <div className="flex items-center gap-3">

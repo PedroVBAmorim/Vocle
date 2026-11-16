@@ -17,6 +17,24 @@ import {
   - Set `confirm` to a message to make the button ask "Are you sure?" first.
   - To add a new button, copy one of the entries and change it.
 */
+
+async function adminFunction(route) {
+  let response
+  try{
+    response = await fetch(`http://localhost:5000${route}`, {
+    method: "POST",
+  })
+  } catch {
+    throw new Error("Could not perform function")
+  }
+  const data = await response.json()
+  if(response.ok) {
+    return data.message
+  } else {
+    throw new Error(data.error || "An error occurred.")
+  }
+}
+
 const ADMIN_ACTIONS = [
   {
     id: "clear-songs",
@@ -25,10 +43,7 @@ const ADMIN_ACTIONS = [
     description: "Removes every song from the song pool.",
     variant: "destructive",
     confirm: "This will delete every song in the song pool. Continue?",
-    run: async () => {
-      // TODO (backend): call the clear-table endpoint here
-      throw new Error("Not connected to the backend yet.")
-    },
+    run: () => adminFunction("/clearTable"),
   },
   {
     id: "fill-songs",
@@ -36,10 +51,7 @@ const ADMIN_ACTIONS = [
     buttonText: "Fill",
     description: "Loads the latest top songs into the song pool.",
     variant: "default",
-    run: async () => {
-      // TODO (backend): call the fill-table endpoint here
-      throw new Error("Not connected to the backend yet.")
-    },
+    run:  () => adminFunction("/fillSongsTable"),
   },
   {
     id: "daily-song",
@@ -47,10 +59,7 @@ const ADMIN_ACTIONS = [
     buttonText: "Pick song",
     description: "Picks a random song from the pool as today's challenge.",
     variant: "default",
-    run: async () => {
-      // TODO (backend): call the daily-song endpoint here
-      throw new Error("Not connected to the backend yet.")
-    },
+    run: () =>  adminFunction("/insertDailySong"),
   },
 ]
 

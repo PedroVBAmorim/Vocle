@@ -3,13 +3,20 @@ import { useState } from "react"
 import Login from "./Login"
 import CreateAccount from "./CreateAccount"
 import Game from "./Game"
+import Admin from "./Admin"
 
 export default function App() {
   const [page, setPage] = useState("login")
   const [userId, setUserId] = useState(null)
+  const [isAdmin, setAdmin] = useState(false)
+
+
+  if (page === "admin") {
+     return <Admin userId={userId} onBack={() => setPage("game")} />
+  }
 
   if (page === "game") {
-    return <Game userId={userId} />
+    return <Game userId={userId} isAdmin={isAdmin} onAdmin={() => setPage("admin")} />
   }
 
   if (page === "create-account") {
@@ -18,8 +25,9 @@ export default function App() {
 
   return (
     <Login
-      onLogin={(id) => {
+      onLogin={(id, admin) => {
         setUserId(id)
+        setAdmin(admin)
         setPage("game")
       }}
       onCreateAccount={() => setPage("create-account")}
