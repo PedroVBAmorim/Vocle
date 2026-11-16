@@ -53,6 +53,7 @@ function MP3Player({
   className,
   children,
   onKeyDown,
+  limit,
   ...props
 }) {
   const audioRef = React.useRef(null);
@@ -126,12 +127,20 @@ function MP3Player({
     let frame;
     const tick = () => {
       const audio = audioRef.current;
-      if (audio) setCurrentTime(audio.currentTime);
+      if (audio) {
+        if(limit != null && audio.currentTime >= limit) {
+          audio.pause();
+          audio.currentTime = 0;
+          setCurrentTime(0);
+          return;
+        }
+        setCurrentTime(audio.currentTime);
+      } 
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [paused]);
+  }, [paused, limit]);
 
   React.useEffect(() => {
     return () => {

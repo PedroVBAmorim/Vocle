@@ -31,7 +31,7 @@ export default function Login({ onLogin, onCreateAccount }) {
 
       if(response.ok) {
         setError("")
-        onLogin(data.user_id)
+        onLogin(data.user_id, data.isAdmin)
       } 
       else {
         setError(data.error || "An error occurred.")
