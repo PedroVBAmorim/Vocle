@@ -11,7 +11,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { Button } from "@/components/ui/button"
-import { Search, SkipForward, Shield, AudioLines, ChartNoAxesColumn } from "lucide-react"
+import { Search, SkipForward, Shield, AudioLines, ChartNoAxesColumn, LogOut } from "lucide-react"
 import Result from "./Result"
 
 // e.g. "Nov 15"
@@ -22,7 +22,7 @@ const CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
 const MAX_CLIP = CLIP_LENGTHS[CLIP_LENGTHS.length - 1]
 const PREVIEW_LENGTH = 30
 
-export default function Game({ userId, isAdmin, onAdmin, onStats }) {
+export default function Game({ userId, isAdmin, onAdmin, onStats, onLogout }) {
   const [guess, setGuess] = useState("")
   const [attempts, setAttempts] = useState([])
   const [result, setResult] = useState(null)
@@ -117,6 +117,17 @@ const revealed = result
               onClick={onStats}
             >
               <ChartNoAxesColumn className="size-5" />
+            </Button>
+
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-lg"
+              aria-label="Logout"
+              title="Logout"
+              onClick={onLogout}
+            >
+              <LogOut className="size-5" />
             </Button>
           </div>
 
