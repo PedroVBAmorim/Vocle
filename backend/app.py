@@ -6,6 +6,7 @@ from flask_cors import CORS
 from dotenv import load_dotenv
 from werkzeug.security import generate_password_hash, check_password_hash
 import os
+import json
 import mysql.connector
 import iTunes
 
@@ -25,7 +26,7 @@ con=mysql.connector.connect( # Establishes a connection to the MySQL database us
 
 cur=con.cursor() # Creates a cursor object to interact with the database.
 
-@app.route("/insertUser", methods=["POST"]) # Inserts a new user into the database. 
+@app.route("/insertUser", methods=["POST"]) # Inserts a new user into the database.
 def insert_user():
     data = request.get_json(silent=True) or {}
     username = data.get("username", "").strip()
@@ -60,9 +61,9 @@ def validate_user():
 SONGS = [] #Local list to hold all songs in database. Better to use this than query the database every time you want to know song data. Resets when the server restarts so load needs to be done each time
 
 @app.route("/clearTable", methods=["POST"]) # When called from frontend, clears the songdata table. Should probably be followed by populating the table again. ADMIN METHOD.
-def clear_songs_table(): # Should be used to clear songdata table. 
+def clear_songs_table(): # Should be used to clear songdata table.
     cur.execute("DELETE FROM songdata")
-    SONGS.clear() 
+    SONGS.clear()
     con.commit()
     return jsonify({"message": "SongData table cleared."}), 200
 
@@ -71,7 +72,7 @@ def fill_songs_table():
     top_100_songs = iTunes.get_top_100() #Gets top 100 songs from iTunes. Will be used to provide the song's name, artist, and song_id. Doesn't provide the preview URL so lookup_itunes will be used to get the URL.
     song_data = [] #temporary list of song data to be inserted into database. Will hold tuples of song's name, artist, and preview URL.
     for song in top_100_songs:
-        song_with_preview = iTunes.lookup_itunes(song["id"]) 
+        song_with_preview = iTunes.lookup_itunes(song["id"])
         if(song_with_preview["preview"]): #If the song has a preview URL, add it to song_data list.
             song_data.append((song["name"], song["artistName"], song_with_preview["preview"]))
     cur.executemany("INSERT INTO SongData (title, artist, preview_url) VALUES (%s, %s, %s)", song_data)
@@ -79,14 +80,14 @@ def fill_songs_table():
     return jsonify({"message": "SongData table filled"}), 200
 
 @app.route("/insertDailySong", methods=["POST"]) # Inserts a random song from SongData into DailySongData. ADMIN METHOD
-def insert_daily_song(): 
+def insert_daily_song():
     cur.execute("SELECT challenge_date FROM DailySongData WHERE challenge_date = CURDATE()")
     exists = cur.fetchone()
     if(exists is not None): #Check for existing song for today.
         return jsonify({"error": "Daily song already exists for today"}), 409
     cur.execute(
         "INSERT INTO DailySongDATA (challenge_date, title, artist, preview_url) " \
-        "SELECT CURDATE(), title, artist, preview_url FROM SongData ORDER BY RAND() LIMIT 1" 
+        "SELECT CURDATE(), title, artist, preview_url FROM SongData ORDER BY RAND() LIMIT 1"
         )
     con.commit()
     return jsonify({"message": "Daily song inserted"}), 200
@@ -100,7 +101,7 @@ GAME_PROGRESS = {} #Dictionary type.
 def load_songs():
     cur.execute("SELECT * FROM SongData")
     songs = cur.fetchall()
-    SONGS.clear() 
+    SONGS.clear()
     for song in songs:
         SONGS.append({
             "title": song[0],
@@ -136,18 +137,69 @@ def daily_song():
     })
 
 
-def save_result(user_id, attempts, won):
+def save_result(user_id, attempts, won, history):
     try:
         cur.execute(
-            "INSERT INTO DailyResults (user_id, result_date, guesses, won) "
-            "VALUES (%s, %s, %s, %s) "
-            "ON DUPLICATE KEY UPDATE guesses = VALUES(guesses), won = VALUES(won)",
-            (user_id, date.today(), attempts, won),
+            "INSERT INTO DailyResults "
+            "(user_id, result_date, guesses, won, guess_history) "
+            "VALUES (%s, %s, %s, %s, %s) "
+            "ON DUPLICATE KEY UPDATE "
+            "guesses = VALUES(guesses), "
+            "won = VALUES(won), "
+            "guess_history = VALUES(guess_history)",
+            (
+                user_id,
+                date.today(),
+                attempts,
+                won,
+                json.dumps(history)
+            ),
         )
         con.commit()
     except mysql.connector.Error as e:
         con.rollback()
         print("save_result failed:", e)
+
+@app.route("/api/daily-result/<int:user_id>", methods=["GET"])
+def daily_result(user_id):
+    try:
+        cur.execute(
+            """
+            SELECT DailyResults.guesses,
+                DailyResults.won,
+                DailySongData.title,
+                DailySongData.artist,
+                DailyResults.guess_history
+            FROM DailyResults
+            JOIN DailySongData
+              ON DailyResults.result_date = DailySongData.challenge_date
+            WHERE DailyResults.user_id = %s
+              AND DailyResults.result_date = %s
+            LIMIT 1
+            """,
+            (user_id, date.today())
+        )
+
+        row = cur.fetchone()
+
+        if row is None:
+            return jsonify({"completed": False}), 200
+
+        history = json.loads(row[4]) if row[4] else []
+
+        return jsonify({
+            "completed": True,
+            "guesses": row[0],
+            "won": bool(row[1]),
+            "history": history,
+            "song": {
+                "title": row[2],
+                "artist": row[3]
+            }
+        }), 200
+
+    except mysql.connector.Error as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/api/daily-ranking", methods=["GET"])
 def daily_ranking():
@@ -191,7 +243,7 @@ def guess_song():
     data = request.get_json(silent=True) or {}
 
     guess = data.get("guess", "").strip()
-    
+
     if not guess:
         return jsonify({"error": "No guess provided"}), 400
 
@@ -208,7 +260,8 @@ def guess_song():
         GAME_PROGRESS[game_key] = {
             "attempts": 0,
             "finished": False,
-            "won": False
+            "won": False,
+            "history": []
         }
 
     progress = GAME_PROGRESS[game_key]
@@ -220,7 +273,7 @@ def guess_song():
             "correct": progress["won"],
             "game_over": True,
             "attempts": progress["attempts"],
-            "song": { 
+            "song": {
                 "title": song["title"],
                 "artist": song["artist"]
             }
@@ -229,12 +282,21 @@ def guess_song():
     progress["attempts"] += 1
 
     correct = guess.lower() == song["title"].lower()
+    progress["history"].append({
+    "text": guess,
+    "correct": correct
+    })
 
     # Correct guess
     if correct:
         progress["finished"] = True
         progress["won"] = True
-        save_result(user_id, progress["attempts"], True)
+        save_result(
+            user_id,
+            progress["attempts"],
+            True,
+            progress["history"]
+        )
 
         return jsonify({
             "correct": True,
@@ -251,7 +313,12 @@ def guess_song():
     # Sixth incorrect guess
     if progress["attempts"] >= 6:
         progress["finished"] = True
-        save_result(user_id, progress["attempts"], False)
+        save_result(
+            user_id,
+            progress["attempts"],
+            False,
+            progress["history"]
+        )
 
         return jsonify({
             "correct": False,
