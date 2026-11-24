@@ -72,8 +72,8 @@ def fill_songs_table():
     top_100_songs = iTunes.get_top_100() #Gets top 100 songs from iTunes. Will be used to provide the song's name, artist, and song_id. Doesn't provide the preview URL so lookup_itunes will be used to get the URL.
     song_data = [] #temporary list of song data to be inserted into database. Will hold tuples of song's name, artist, and preview URL.
     for song in top_100_songs:
-        song_with_preview = iTunes.lookup_itunes(song["id"]) 
-        if(song_with_preview is not None): #If the song has a preview URL, add it to song_data list.
+        song_with_preview = iTunes.lookup_itunes(song["id"])
+        if(song_with_preview["preview"]): #If the song has a preview URL, add it to song_data list.
             song_data.append((song["name"], song["artistName"], song_with_preview["preview"]))
     cur.executemany("INSERT INTO SongData (title, artist, preview_url) VALUES (%s, %s, %s)", song_data)
     con.commit()
@@ -236,9 +236,6 @@ def daily_ranking():
     except mysql.connector.Error as e:
         return jsonify({"error": str(e)}), 500
 
-def clean_guess(title):
-    return title.split(" (")[0].strip()
-    
 
 # Checks a guess
 @app.route("/api/daily-song/guess", methods=["POST"])
@@ -284,7 +281,7 @@ def guess_song():
 
     progress["attempts"] += 1
 
-    correct = clean_guess(guess.lower()) == clean_guess(song["title"].lower())
+    correct = guess.lower() == song["title"].lower()
     progress["history"].append({
     "text": guess,
     "correct": correct
