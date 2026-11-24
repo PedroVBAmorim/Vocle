@@ -20,8 +20,8 @@ Attributes are self explainatory mostly. preview_url from API and is the link to
 No longer identified by and id since the table resets all the time and the ids reset so they mean nothing.
 */
 create table SongData (
-    title varchar(50) NOT NULL,
-    artist varchar(50) NOT NULL,
+    title varchar(100) NOT NULL,
+    artist varchar(100) NOT NULL,
     preview_url varchar(400) NOT NULL,
     primary key(title, artist)
 );
@@ -31,8 +31,8 @@ DailySongData will store song of day data based on a specific date. No longer is
 */
 create table DailySongData (
     challenge_date date PRIMARY KEY,
-    title varchar(50) NOT NULL, 
-    artist varchar(50) NOT NULL,
+    title varchar(100) NOT NULL, 
+    artist varchar(100) NOT NULL,
     preview_url varchar(400) NOT NULL
 );
 
