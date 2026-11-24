@@ -10,22 +10,13 @@ export default function App() {
   const [userId, setUserId] = useState(null)
   const [isAdmin, setAdmin] = useState(false)
 
-function logout() {
-  setUserId(null)
-  setAdmin(false)
-  setPage("login")
-}
-
 
   if (page === "admin") {
      return <Admin userId={userId} onBack={() => setPage("game")} />
   }
 
   if (page === "game") {
-    return (
-  <Game userId={userId} isAdmin={isAdmin} onAdmin={() => setPage("admin")} onLogout={logout}
-  />
-)
+    return <Game userId={userId} isAdmin={isAdmin} onAdmin={() => setPage("admin")} />
   }
 
   if (page === "create-account") {

@@ -11,7 +11,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group"
 import { Button } from "@/components/ui/button"
-import { Search, SkipForward, Shield, AudioLines, ChartNoAxesColumn, LogOut } from "lucide-react"
+import { Search, SkipForward, Shield, AudioLines, ChartNoAxesColumn } from "lucide-react"
 import Result from "./Result"
 
 // e.g. "Nov 15"
@@ -22,7 +22,7 @@ const CLIP_LENGTHS = [1, 2, 4, 7, 11, 16]
 const MAX_CLIP = CLIP_LENGTHS[CLIP_LENGTHS.length - 1]
 const PREVIEW_LENGTH = 30
 
-export default function Game({ userId, isAdmin, onAdmin, onStats, onLogout }) {
+export default function Game({ userId, isAdmin, onAdmin, onStats }) {
   const [guess, setGuess] = useState("")
   const [attempts, setAttempts] = useState([])
   const [result, setResult] = useState(null)
@@ -82,37 +82,6 @@ const revealed = result
   }
 
   useEffect(() => {getDailySong()}, [])
-  useEffect(() => {
-  if (!userId) return
-
-  async function checkDailyResult() {
-    try {
-      const response = await fetch(
-        `http://localhost:5000/api/daily-result/${userId}`
-      )
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        setError(data.error || "Could not check today's result.")
-        return
-      }
-
-      if (data.completed) {
-        setAttempts(data.history || [])
-        setResult({
-          correct: data.won,
-          attempt: data.guesses,
-          song: data.song,
-        })
-      }
-    } catch {
-      setError("Could not check today's result.")
-    }
-  }
-
-  checkDailyResult()
-}, [userId])
 
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
@@ -148,17 +117,6 @@ const revealed = result
               onClick={onStats}
             >
               <ChartNoAxesColumn className="size-5" />
-            </Button>
-
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-lg"
-              aria-label="Logout"
-              title="Logout"
-              onClick={onLogout}
-            >
-              <LogOut className="size-5" />
             </Button>
           </div>
 
