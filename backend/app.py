@@ -8,6 +8,7 @@ from werkzeug.security import generate_password_hash, check_password_hash
 import os
 import mysql.connector
 import iTunes
+import re
 
 load_dotenv()
 
@@ -185,7 +186,9 @@ def daily_ranking():
         return jsonify({"error": str(e)}), 500
 
 def clean_guess(title):
-    return title.split(" (")[0].strip()
+    title = title.strip()
+    title = re.sub(r"[\[(].*", "", title).strip()
+    return title
 
 # Checks a guess
 @app.route("/api/daily-song/guess", methods=["POST"])
