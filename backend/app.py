@@ -9,6 +9,7 @@ import os
 import mysql.connector
 import iTunes
 import re
+import json
 
 load_dotenv()
 
@@ -137,18 +138,86 @@ def daily_song():
     })
 
 
-def save_result(user_id, attempts, won):
+def save_result(user_id, attempts, won, history):
     try:
         cur.execute(
-            "INSERT INTO DailyResults (user_id, result_date, guesses, won) "
-            "VALUES (%s, %s, %s, %s) "
-            "ON DUPLICATE KEY UPDATE guesses = VALUES(guesses), won = VALUES(won)",
-            (user_id, date.today(), attempts, won),
+            "INSERT INTO DailyResults "
+            "(user_id, result_date, guesses, won, guess_history) "
+            "VALUES (%s, %s, %s, %s, %s) "
+            "ON DUPLICATE KEY UPDATE "
+            "guesses = VALUES(guesses), "
+            "won = VALUES(won), "
+            "guess_history = VALUES(guess_history)",
+            (
+                user_id,
+                date.today(),
+                attempts,
+                won,
+                json.dumps(history)
+            ),
         )
         con.commit()
     except mysql.connector.Error as e:
         con.rollback()
         print("save_result failed:", e)
+
+@app.route("/api/daily-result/<int:user_id>", methods=["GET"])
+def daily_result(user_id):
+    try:
+        cur.execute(
+            """
+            SELECT DailyResults.guesses,
+                   DailyResults.won,
+                   DailyResults.guess_history,
+                   DailySongData.title,
+                   DailySongData.artist
+            FROM DailyResults
+            JOIN DailySongData
+              ON DailyResults.result_date = DailySongData.challenge_date
+            WHERE DailyResults.user_id = %s
+              AND DailyResults.result_date = %s
+            LIMIT 1
+            """,
+            (user_id, date.today())
+        )
+
+        row = cur.fetchone()
+
+        # User already completed today's game
+        if row is not None:
+            history = json.loads(row[2]) if row[2] else []
+
+            return jsonify({
+                "completed": True,
+                "guesses": row[0],
+                "won": bool(row[1]),
+                "history": history,
+                "song": {
+                    "title": row[3],
+                    "artist": row[4]
+                }
+            }), 200
+
+        # User started today's game but has not finished
+        game_key = (user_id, date.today().isoformat())
+        progress = GAME_PROGRESS.get(game_key)
+
+        if progress:
+            return jsonify({
+                "completed": False,
+                "attempts": progress["attempts"],
+                "history": progress.get("history", [])
+            }), 200
+
+        # User has not played today
+        return jsonify({
+            "completed": False,
+            "attempts": 0,
+            "history": []
+        }), 200
+
+    except mysql.connector.Error as e:
+        return jsonify({"error": str(e)}), 500
 
 @app.route("/api/daily-ranking", methods=["GET"])
 def daily_ranking():
@@ -213,7 +282,8 @@ def guess_song():
         GAME_PROGRESS[game_key] = {
             "attempts": 0,
             "finished": False,
-            "won": False
+            "won": False,
+            "history": []
         }
 
     progress = GAME_PROGRESS[game_key]
@@ -235,11 +305,16 @@ def guess_song():
 
     correct = clean_guess(guess.lower()) == clean_guess(song["title"].lower())
 
+    progress["history"].append({
+        "text": guess,
+        "correct": correct
+    })
+
     # Correct guess
     if correct:
         progress["finished"] = True
         progress["won"] = True
-        save_result(user_id, progress["attempts"], True)
+        save_result(user_id, progress["attempts"], True, progress["history"])
 
         return jsonify({
             "correct": True,
@@ -256,7 +331,7 @@ def guess_song():
     # Sixth incorrect guess
     if progress["attempts"] >= 6:
         progress["finished"] = True
-        save_result(user_id, progress["attempts"], False)
+        save_result(user_id, progress["attempts"], False, progress["history"])
 
         return jsonify({
             "correct": False,
