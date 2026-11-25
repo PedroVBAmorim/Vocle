@@ -83,6 +83,39 @@ const revealed = result
 
   useEffect(() => {getDailySong()}, [])
 
+  useEffect(() => {
+  if (!userId) return
+
+  async function checkDailyResult() {
+    try {
+      const response = await fetch(
+        `http://localhost:5000/api/daily-result/${userId}`
+      )
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        setError(data.error || "Could not check today's result.")
+        return
+      }
+
+      setAttempts(data.history || [])
+
+      if (data.completed) {
+        setResult({
+          correct: data.won,
+          attempt: data.guesses,
+          song: data.song,
+        })
+      }
+    } catch {
+      setError("Could not check today's result.")
+    }
+  }
+
+  checkDailyResult()
+}, [userId])
+
   return (
     <main className="flex min-h-screen items-center justify-center p-6">
       <div className="w-full max-w-xl">
