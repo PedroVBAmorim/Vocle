@@ -4,6 +4,7 @@ import Login from "./Login"
 import CreateAccount from "./CreateAccount"
 import Game from "./Game"
 import Admin from "./Admin"
+import Rankings from "./Rankings"
 
 export default function App() {
   const [page, setPage] = useState("login")
@@ -21,11 +22,15 @@ export default function App() {
   }
 
   if (page === "game") {
-    return <Game userId={userId} isAdmin={isAdmin} onAdmin={() => setPage("admin")} onLogout={logout} />
+    return <Game userId={userId} isAdmin={isAdmin} onAdmin={() => setPage("admin")} onLogout={logout} onStats={() => setPage("rankings")}/>
   }
 
   if (page === "create-account") {
     return <CreateAccount onBackToLogin={() => setPage("login")} />
+  }
+
+  if (page === "rankings") {
+    return <Rankings onBack={() => setPage("game")} />
   }
 
   return (

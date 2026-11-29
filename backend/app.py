@@ -10,8 +10,11 @@ import mysql.connector
 import iTunes
 import re
 import json
+import threading
 
 load_dotenv()
+
+lock = threading.Lock()
 
 app = Flask(__name__)
 CORS(app)  # lets React call this
@@ -112,16 +115,17 @@ def load_songs():
 
 # Picks the song by date, so it changes daily
 def load_daily_song():
-    cur.execute("SELECT * FROM DailySongData WHERE challenge_date = CURDATE()")
-    song = cur.fetchone() #Song is a tuple of challenge_date, title, artist, and preview
-    if song is None:
-        return None
-    return { # Return a dictionary with these keys.
-        "date": song[0].isoformat(),
-        "title": song[1],
-        "artist": song[2],
-        "preview_url": song[3]
-    }
+    with lock:
+        cur.execute("SELECT * FROM DailySongData WHERE challenge_date = CURDATE()")
+        song = cur.fetchone() #Song is a tuple of challenge_date, title, artist, and preview
+        if song is None:
+            return None
+        return { # Return a dictionary with these keys.
+            "date": song[0].isoformat(),
+            "title": song[1],
+            "artist": song[2],
+            "preview_url": song[3]
+        }
 
 
 # Song info without the answer
@@ -163,61 +167,62 @@ def save_result(user_id, attempts, won, history):
 
 @app.route("/api/daily-result/<int:user_id>", methods=["GET"])
 def daily_result(user_id):
-    try:
-        cur.execute(
-            """
-            SELECT DailyResults.guesses,
-                   DailyResults.won,
-                   DailyResults.guess_history,
-                   DailySongData.title,
-                   DailySongData.artist
-            FROM DailyResults
-            JOIN DailySongData
-              ON DailyResults.result_date = DailySongData.challenge_date
-            WHERE DailyResults.user_id = %s
-              AND DailyResults.result_date = %s
-            LIMIT 1
-            """,
-            (user_id, date.today())
-        )
+    with lock:
+        try:
+            cur.execute(
+                """
+                SELECT DailyResults.guesses,
+                    DailyResults.won,
+                    DailyResults.guess_history,
+                    DailySongData.title,
+                    DailySongData.artist
+                FROM DailyResults
+                JOIN DailySongData
+                ON DailyResults.result_date = DailySongData.challenge_date
+                WHERE DailyResults.user_id = %s
+                AND DailyResults.result_date = %s
+                LIMIT 1
+                """,
+                (user_id, date.today())
+            )
 
-        row = cur.fetchone()
+            row = cur.fetchone()
 
-        # User already completed today's game
-        if row is not None:
-            history = json.loads(row[2]) if row[2] else []
+            # User already completed today's game
+            if row is not None:
+                history = json.loads(row[2]) if row[2] else []
 
-            return jsonify({
-                "completed": True,
-                "guesses": row[0],
-                "won": bool(row[1]),
-                "history": history,
-                "song": {
-                    "title": row[3],
-                    "artist": row[4]
-                }
-            }), 200
+                return jsonify({
+                    "completed": True,
+                    "guesses": row[0],
+                    "won": bool(row[1]),
+                    "history": history,
+                    "song": {
+                        "title": row[3],
+                        "artist": row[4]
+                    }
+                }), 200
 
-        # User started today's game but has not finished
-        game_key = (user_id, date.today().isoformat())
-        progress = GAME_PROGRESS.get(game_key)
+            # User started today's game but has not finished
+            game_key = (user_id, date.today().isoformat())
+            progress = GAME_PROGRESS.get(game_key)
 
-        if progress:
+            if progress:
+                return jsonify({
+                    "completed": False,
+                    "attempts": progress["attempts"],
+                    "history": progress.get("history", [])
+                }), 200
+
+            # User has not played today
             return jsonify({
                 "completed": False,
-                "attempts": progress["attempts"],
-                "history": progress.get("history", [])
+                "attempts": 0,
+                "history": []
             }), 200
 
-        # User has not played today
-        return jsonify({
-            "completed": False,
-            "attempts": 0,
-            "history": []
-        }), 200
-
-    except mysql.connector.Error as e:
-        return jsonify({"error": str(e)}), 500
+        except mysql.connector.Error as e:
+            return jsonify({"error": str(e)}), 500
 
 @app.route("/api/daily-ranking", methods=["GET"])
 def daily_ranking():
